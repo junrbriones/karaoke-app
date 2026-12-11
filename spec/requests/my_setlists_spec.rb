@@ -93,12 +93,12 @@ RSpec.describe "Personal setlists", type: :request do
   end
 end
 
-RSpec.describe "Group members editing a song's sync", type: :request do
+RSpec.describe "Group members editing a shared song", type: :request do
   fixtures :users
 
   let(:owner) { users(:one) }
   let(:member) { users(:two) }
-  let(:outsider) { users(:admin) }
+  let(:outsider) { users(:admin) } # not in the group
   let!(:song) { owner.songs.create!(title: "Magsayawan", body: "[Verse]\nC\nTayo ay magsaya\n") }
   before do
     group = Group.create!(name: "The Band")
@@ -107,41 +107,64 @@ RSpec.describe "Group members editing a song's sync", type: :request do
     group.song_shares.create!(song: song)
   end
 
-  it "is owner-only until the owner allows it" do
+  it "lets any member edit the song itself" do
     sign_in member
-    get song_phrasing_path(song)
-    expect(response).to have_http_status(:not_found)
-    get song_timing_path(song)
-    expect(response).to have_http_status(:not_found)
+    get edit_song_path(song)
+    expect(response).to have_http_status(:success)
+
+    patch song_path(song), params: { title: "Magsayawan (band version)", body: "[Verse]\nG\nTayo ay magsaya\n" }
+    expect(response).to redirect_to(song_path(song))
+    song.reload
+    expect(song.title).to eq("Magsayawan (band version)")
+    expect(song.body).to include("G")
+    expect(song.user).to eq(owner) # still the owner's
+    expect(ActivityEvent.where(action: "song_updated", user: member, subject_id: song.id)).to exist
+    expect(song.detail_json(member)).to include(can_edit: true, can_edit_sync: true)
   end
 
-  it "opens the karaoke sync and line timing to the group's members when allowed" do
-    song.update!(members_edit_sync: true)
+  it "lets any member edit its karaoke sync and line timing" do
     sign_in member
-
     get song_phrasing_path(song)
     expect(response).to have_http_status(:success)
 
-    timing = { lines: { "Verse#0" => { text: "Tayo ay magsaya", beats: 6 } } }
+    timing = { version: 2, bpm: 100, lines: { "Verse#0" => { text: "Tayo ay magsaya", start: 1.5 } } }
     patch song_timing_path(song), params: { line_timing: timing.to_json }
-    expect(song.reload.line_timing.dig("lines", "Verse#0", "beats")).to eq(6.0)
-    expect(song.detail_json(member)[:can_edit_sync]).to be(true)
+    expect(song.reload.line_timing.dig("lines", "Verse#0", "start")).to eq(1.5)
   end
 
-  it "still keeps out anyone the song isn't shared with" do
-    song.update!(members_edit_sync: true)
+  it "keeps deleting, starring and sharing the owner's" do
+    sign_in member
+    delete song_path(song)
+    expect(response).to have_http_status(:not_found)
+    expect(Song.exists?(song.id)).to be(true)
+
+    patch toggle_setlist_song_path(song)
+    expect(song.reload.in_setlist).to be(false)
+    expect(song.detail_json(member)).not_to have_key(:shareable_groups)
+  end
+
+  it "keeps out anyone the song isn't shared with" do
     sign_in outsider
+    get edit_song_path(song)
+    expect(response).to have_http_status(:not_found)
+    patch song_path(song), params: { title: "Mine now" }
+    expect(song.reload.title).to eq("Magsayawan")
     get song_timing_path(song)
     expect(response).to have_http_status(:not_found)
   end
 
-  it "only lets the owner flip the switch" do
-    sign_in owner
-    patch song_path(song), params: { members_edit_sync: true }
-    expect(song.reload.members_edit_sync).to be(true)
+  it "won't save over someone else's newer changes" do
+    opened = song.updated_at.iso8601(6)
+    travel 1.minute do
+      song.update!(title: "Saved by the owner meanwhile")
+    end
 
     sign_in member
-    patch song_path(song), params: { members_edit_sync: false }
-    expect(song.reload.members_edit_sync).to be(true)
+    patch song_path(song), params: { title: "Member's version", edited_from: opened }
+    expect(response).to redirect_to(edit_song_path(song))
+    expect(song.reload.title).to eq("Saved by the owner meanwhile")
+
+    patch song_path(song), params: { title: "Member's version", edited_from: song.updated_at.iso8601(6) }
+    expect(song.reload.title).to eq("Member's version")
   end
 end

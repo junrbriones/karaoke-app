@@ -401,14 +401,12 @@ function go(id: string) {
           <ul>
             <li>
               <strong>Share a song</strong>: on your song's page, tick the
-              groups to share it with. Members can open it and use it in Stage
-              Mode; only you can edit it.
-            </li>
-            <li>
-              <strong>Let members help with the timing</strong>: tick &ldquo;Let
-              group members edit its karaoke sync and line timing&rdquo; on the
-              song's page and they can do the syncing too. The lyrics and chords
-              stay yours.
+              groups to share it with. Everyone in those groups can open it, use
+              it in Stage Mode, and <strong>edit</strong> it &mdash; chords and
+              lyrics, details, karaoke sync and line timing. The latest save
+              wins; if someone saved it while you were editing, your save is
+              stopped so nothing gets overwritten. Only you can delete it or
+              change which groups it's in.
             </li>
             <li>
               <strong>Group setlists</strong>: the group's owner makes them from

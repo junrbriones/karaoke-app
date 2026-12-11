@@ -104,6 +104,21 @@ async function goToLine(line: number) {
     class="flex flex-col gap-6"
     #default="{ errors, processing }"
   >
+    <!-- When this editor was opened: a save over someone else's newer one
+         is refused rather than silently overwriting it. -->
+    <input
+      v-if="song?.updated_at"
+      type="hidden"
+      name="edited_from"
+      :value="song.updated_at"
+    />
+    <p
+      v-if="errors.base"
+      class="border-destructive/50 bg-destructive/10 text-destructive rounded-lg border p-3 text-sm"
+      role="alert"
+    >
+      {{ errors.base }}
+    </p>
     <div class="grid grid-cols-2 gap-4 sm:grid-cols-5">
       <Field class="col-span-2 sm:col-span-1">
         <FieldLabel for="title">Title</FieldLabel>

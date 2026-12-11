@@ -343,10 +343,14 @@ owner, and can add existing users to it by email from the group page
   that song into it &mdash; a song can be shared into several groups at
   once, or none. Sharing doesn't move or copy the song; it just grants
   read access.
-- **Access**: a shared song is read-only for everyone except its owner.
-  Other group members can open it and run it in Stage Mode, but only the
-  owner can edit, delete, retitle, or manage its sharing &mdash; the group
-  page and the song page both hide those controls for anyone else.
+- **Access**: everyone in a group a song is shared with can open it, run it
+  in Stage Mode, and **edit** it &mdash; its title and details, chords and
+  lyrics, karaoke sync, line timing, audio and minus-one (`Song#editable_by?`).
+  It's one shared version: the latest save wins, and every save is in the
+  activity log under who made it. If someone saved the song while you had it
+  open in the editor, your save is refused (with your changes still in the
+  form) rather than overwriting theirs. The song stays its owner's: only
+  they can delete it, star it, or choose which groups it's shared with.
 - **The group dashboard**: each group's page lists every song shared into
   it (by any member) alongside the member list, so a band can see its
   whole shared songbook in one place.
@@ -813,14 +817,12 @@ from line to word mode starts from the word times the line taps placed, so
 you can line-sync the song and then re-tap only the words that need it
 (switching back re-places them from the line taps).
 
-**Who can edit it.** A song's karaoke sync (and its audio and minus-one
-uploads) and its line timing are its owner's to make &mdash; unless the
-owner ticks **Let group members edit its karaoke sync and line timing**
-under "Share with your groups" on the song's page. Then anyone in a group
-the song is shared with gets the Karaoke sync and Line timing buttons too
+**Who can edit it.** A song's owner and everyone in a group it's shared
+with (see [Groups](#groups)) get the Karaoke sync and Line timing buttons
 (and Stage Mode's "Finish karaoke sync"/"Edit line timing"): one shared
 version, the latest save wins, every save in the activity log under who
-made it. The lyrics and chords stay the owner's to edit.
+made it. (The old "Let group members edit its karaoke sync and line timing"
+switch is gone: members can now edit the whole song.)
 
 A song is only "ready" for Stage Mode once every line (line mode) or every
 word (word mode) is tapped. Until then Stage Mode follows the tempo guide

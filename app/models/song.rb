@@ -51,13 +51,26 @@ class Song < ApplicationRecord
     user_id == user.id
   end
 
-  # Its owner, or -- when the owner allows it (members_edit_sync) -- anyone
-  # in a group it's shared with, can edit its karaoke sync and line timing.
-  def sync_editable_by?(user)
+  # Its owner and everyone in a group it's shared with can edit it: its
+  # details, chords and lyrics, karaoke sync, line timing and audio -- one
+  # shared version, the latest save wins (every save is in the activity
+  # log, under who made it). Deleting it, starring it and choosing which
+  # groups it's shared with stay its owner's.
+  def editable_by?(user)
     return false if user.nil?
-    return true if owned_by?(user)
 
-    members_edit_sync && Song.accessible_to(user).exists?(id: id)
+    owned_by?(user) || shared_with?(user)
+  end
+
+  # In a group `user` belongs to.
+  def shared_with?(user)
+    groups.joins(:memberships).exists?(memberships: { user_id: user.id })
+  end
+
+  # (The karaoke sync and line timing used to have their own switch,
+  # `members_edit_sync`; group members can now edit the whole song.)
+  def sync_editable_by?(user)
+    editable_by?(user)
   end
 
   # Compact JSON for lists (library grid, group dashboard, setlist).
@@ -85,14 +98,19 @@ class Song < ApplicationRecord
     json = summary_json(viewer).merge(
       body: body, phrasing: phrasing, line_timing: line_timing,
       audio_url: audio_url, instrumental_url: instrumental_url,
-      members_edit_sync: members_edit_sync,
-      can_edit_sync: sync_editable_by?(viewer)
+      updated_at: updated_at&.iso8601(6),
+      can_edit: editable_by?(viewer),
+      can_edit_sync: editable_by?(viewer)
+    )
+    return json unless json[:can_edit]
+
+    json = json.merge(
+      audio_file: attachment_json(audio),
+      instrumental_file: attachment_json(instrumental)&.merge(same_as_audio: instrumental_same_as_audio?)
     )
     return json unless owned_by?(viewer)
 
     json.merge(
-      audio_file: attachment_json(audio),
-      instrumental_file: attachment_json(instrumental)&.merge(same_as_audio: instrumental_same_as_audio?),
       shares: song_shares.map { |s| { id: s.id, group_id: s.group_id } },
       shareable_groups: viewer.groups.order(:name).map { |g| { id: g.id, name: g.name } }
     )

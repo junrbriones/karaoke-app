@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
 class SongsController < InertiaController
-  before_action :set_owned_song, only: %i[edit update destroy toggle_setlist]
+  # Editing is for the owner and the members of the groups it's shared with
+  # (Song#editable_by?); deleting and starring stay the owner's.
+  before_action :set_editable_song, only: %i[edit update]
+  before_action :set_owned_song, only: %i[destroy toggle_setlist]
   before_action :set_viewable_song, only: %i[show stage]
 
   def index
@@ -40,6 +43,16 @@ class SongsController < InertiaController
   end
 
   def update
+    # Someone else saved it since this editor was opened: don't quietly
+    # overwrite their changes.
+    if stale_edit?
+      redirect_to edit_song_path(@song), inertia: { errors: { base: [
+        "Someone saved this song while you were editing it. Your changes are still here -- " \
+        "copy anything you need, then reload the page to see theirs and edit again."
+      ] } }
+      return
+    end
+
     if @song.update(song_params)
       redirect_to song_path(@song), notice: "Song updated"
     else
@@ -76,6 +89,18 @@ class SongsController < InertiaController
     @song = current_user_songs.find_by!(slug: params[:id])
   end
 
+  # Their own song first, if two share a slug.
+  def set_editable_song
+    @song = current_user_songs.find_by(slug: params[:id]) ||
+      Song.accessible_to(Current.user).find_by!(slug: params[:id])
+    raise ActiveRecord::RecordNotFound unless @song.editable_by?(Current.user)
+  end
+
+  def stale_edit?
+    opened = params[:edited_from].presence
+    opened.present? && @song.updated_at&.iso8601(6) != opened
+  end
+
   def set_viewable_song
     @song = Song.accessible_to(Current.user).find_by!(slug: params[:id]) if params[:id]
   end
@@ -85,6 +110,6 @@ class SongsController < InertiaController
   end
 
   def song_params
-    params.permit(:title, :artist, :key, :capo, :tempo, :body, :members_edit_sync)
+    params.permit(:title, :artist, :key, :capo, :tempo, :body)
   end
 end

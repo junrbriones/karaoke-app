@@ -94,7 +94,11 @@ export interface Song {
   line_timing?: LineTiming | null
   // Whether group members may edit its karaoke sync and line timing (set
   // by the owner), and whether the viewer can.
-  members_edit_sync?: boolean
+  members_edit_sync?: boolean // no longer used: group members can edit
+  // Whether the viewer can edit it (its owner, or a member of a group it's
+  // shared with), and when it was last saved (to catch clashing edits).
+  can_edit?: boolean
+  updated_at?: string
   can_edit_sync?: boolean
   shares?: SongShareRef[]
   shareable_groups?: ShareableGroup[]

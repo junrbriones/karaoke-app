@@ -61,15 +61,6 @@ function addToSetlist() {
   )
 }
 
-/* ---- the owner can let group members edit the sync/line timing ---- */
-function setMembersEditSync(value: boolean) {
-  router.patch(
-    songsRoutes.update(props.song.slug).url,
-    { members_edit_sync: value },
-    { preserveScroll: true },
-  )
-}
-
 function toggleSetlist() {
   router.patch(
     songsRoutes.toggleSetlist(props.song.slug).url,
@@ -126,21 +117,27 @@ function toggleShare(group: ShareableGroup) {
               v-if="!song.owned && song.owner_name"
               class="text-muted-foreground"
             >
-              Shared by {{ song.owner_name }}
+              Shared by {{ song.owner_name
+              }}<template v-if="song.can_edit">
+                &middot; your group can edit it</template
+              >
             </span>
           </p>
         </div>
-        <div v-if="song.owned" class="flex flex-wrap gap-2">
+        <div v-if="song.owned || song.can_edit" class="flex flex-wrap gap-2">
           <Button
+            v-if="song.owned"
             :variant="song.in_setlist ? 'default' : 'outline'"
             @click="toggleSetlist"
           >
             {{ song.in_setlist ? "★ Starred" : "☆ Star" }}
           </Button>
-          <Link :href="songsRoutes.edit(song.slug)"
+          <Link v-if="song.can_edit" :href="songsRoutes.edit(song.slug)"
             ><Button variant="outline">Edit</Button></Link
           >
-          <Button variant="destructive" @click="remove">Delete</Button>
+          <Button v-if="song.owned" variant="destructive" @click="remove"
+            >Delete</Button
+          >
         </div>
       </div>
 
@@ -257,25 +254,16 @@ function toggleShare(group: ShareableGroup) {
             <span class="text-sm">{{ group.name }}</span>
           </li>
         </ul>
-        <label
+        <p
           v-if="song.shareable_groups.length"
-          class="mt-4 flex cursor-pointer items-start gap-2 border-t pt-3 text-sm"
+          class="text-muted-foreground mt-3 border-t pt-3 text-xs"
         >
-          <Checkbox
-            :model-value="!!song.members_edit_sync"
-            class="mt-0.5"
-            @update:model-value="(v) => setMembersEditSync(v === true)"
-          />
-          <span>
-            Let group members edit its karaoke sync and line timing
-            <span class="text-muted-foreground block text-xs">
-              Anyone in a group it's shared with can then tap out or fix its
-              karaoke sync (and upload its audio or minus-one) and its line
-              timing &mdash; one shared version, the latest save wins. The
-              lyrics and chords stay yours to edit.
-            </span>
-          </span>
-        </label>
+          Everyone in a group it's shared with can open it, play it in Stage
+          Mode, and edit it &mdash; its details, chords and lyrics, karaoke
+          sync, line timing and audio. One shared version: the latest save wins,
+          and every change is in the activity log. Deleting it and choosing its
+          groups stay yours.
+        </p>
       </div>
     </div>
   </AppLayout>
